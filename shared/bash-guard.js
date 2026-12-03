@@ -1,13 +1,5 @@
-import { fileURLToPath } from 'node:url';
-import treeSitter from '@vscode/tree-sitter-wasm';
 import { defineExtension, hook, ToolTask } from '@earendil-works/pi-durable';
-
-const { Parser, Language } = treeSitter;
-await Parser.init();
-const parser = new Parser();
-parser.setLanguage(await Language.load(fileURLToPath(
-  import.meta.resolve('@vscode/tree-sitter-wasm/wasm/tree-sitter-bash.wasm'),
-)));
+import { literal, parser } from './bash-parser.js';
 
 const commands = new Set([
   'gh', 'jq', 'grep', 'rg', 'head', 'tail', 'sort', 'uniq', 'cut', 'tr', 'wc',
@@ -18,16 +10,6 @@ const containers = new Set(['program', 'pipeline', 'list', 'command_name', 'stri
 const leaves = new Set(['word', 'number', 'raw_string', 'string_content', 'variable_name', 'comment']);
 
 // Only literal arguments count as executable names, gh subcommands, or helper programs.
-function literal(node) {
-  if (!node) return undefined;
-  if (node.type === 'word' || node.type === 'number') return node.text.includes('\\') ? undefined : node.text;
-  if (node.type === 'raw_string') return node.text.slice(1, -1);
-  if (node.type === 'string' && node.namedChildren.every((child) => child.type === 'string_content')) {
-    const text = node.text.slice(1, -1);
-    return text.includes('\\') ? undefined : text;
-  }
-  return undefined;
-}
 
 function checkCommand(node) {
   const nameNode = node.childForFieldName('name');

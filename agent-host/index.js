@@ -7,7 +7,8 @@ import { networkInterfaces } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
-import { createRegistry, Harness } from '@earendil-works/pi-durable';
+import { createRegistry, Harness, section } from '@earendil-works/pi-durable';
+import { formatSkillsForPrompt, loadSkillsFromDir } from '@earendil-works/pi-coding-agent';
 import { NodeExecutionEnv } from '@earendil-works/pi-durable/env/node';
 import { openNodeSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/node';
 import { A2AExtension, A2AHandler, createA2AServer } from 'pi-durable-a2a';
@@ -51,16 +52,34 @@ export function card({ name, description, skills }) {
 }
 
 /**
- * Serve `agent` until `close()`.
- * `agent`: { name, port, description, skills, instructions, maxTurns, cwd, extensions }.
+ * Pi skills (`<dir>/<name>/SKILL.md`) as an extension whose prompt section lists them; the agent reads a skill's file
+ * with its read tool when a task matches. Throws on an invalid skill so a broken skill fails startup, not a run.
  */
-export async function startAgent(agent, { models, model, host = tailscaleAddress(), directory = stateDirectory(agent) }) {
+export function skillsExtension(dir) {
+  const { skills, diagnostics } = loadSkillsFromDir({ dir, source: 'agent' });
+  if (diagnostics.length) throw new Error(`Invalid skills in ${dir}: ${diagnostics.map((d) => d.message).join('; ')}`);
+  const prompt = formatSkillsForPrompt(skills, 'read');
+  return { name: 'skills', sections: [section('skills', () => prompt || undefined, { tag: false })] };
+}
+
+/**
+ * Serve `agent` until `close()`.
+ * `agent`: { name, port, description, skills, instructions, maxTurns, cwd, extensions, skillsDir? }.
+ * `onReport` receives Durable's reports (faulted tasks, hook errors, storage failure); default logs them to stderr.
+ * `telemetry` is passed to Durable as its TelemetryContext.
+ */
+export async function startAgent(agent, {
+  models, model, host = tailscaleAddress(), directory = stateDirectory(agent),
+  onReport = (report) => console.error(`${agent.name}: ${report.kind}${report.extension ? ` in ${report.extension}` : ''}: ${report.error?.message ?? report.error}`),
+  telemetry,
+}) {
   const token = listenerToken(directory);
   const registry = createRegistry();
   registry.install(A2AExtension);
   for (const extension of agent.extensions) registry.install(extension);
+  if (agent.skillsDir) registry.install(skillsExtension(agent.skillsDir));
   const harness = await Harness.open(await openNodeSqliteStorage(join(directory, 'durable.sqlite')), {
-    models, registry,
+    models, registry, onReport, telemetry,
     env: () => new NodeExecutionEnv({ cwd: agent.cwd }),
     settings: { toolExecution: 'sequential', stream: { timeoutMs: 60_000 } },
   }, context);

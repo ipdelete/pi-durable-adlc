@@ -9,10 +9,11 @@ This project is independent of Floe; Floe does not depend on it.
 ## Layout
 
 ```text
-agent-host/          serves one agent definition as a persistent Durable conversation over A2A
+agent-host/          serves one agent definition as a persistent Durable conversation over A2A;
+                     gateway registration (register.js); model check and signal handling (model.js)
 agents/intake/       intake: Floe backlog and feature intake
 agents/investigator/ investigator: bounded spikes on a given repo, in its own worktree
-shared/              GitHub client/tools and intake's Bash guard
+shared/              GitHub client/tools, intake's Bash guard, and a path guard for writes
 server.js            starts the agents
 register.js          gateway registration (operator step)
 ```
@@ -22,6 +23,26 @@ turn limit, working directory and extensions (tools and hooks). The host owns
 everything else: state in `.agents/<name>/`, the listener token, the Durable
 Harness, the A2A listener (with LiteLLM task forwarding) and ordered shutdown.
 All agents are reached through A2A; there is no other HTTP API.
+
+`startAgent` also takes `onReport` (Durable's reports: faulted tasks, failing hooks, storage failure; logged to stderr
+by default) and `telemetry` (a `TelemetryContext` passed to Durable). An agent definition with `skillsDir` gets those
+Pi skills listed in its system prompt.
+
+### Use from another project
+
+Other hosts import the host and guards through the package exports: `pi-durable-adlc/agent-host` (`startAgent`,
+`stateDirectory`, `card`, `listenerToken`, `tailscaleAddress`, `skillsExtension`), `pi-durable-adlc/agent-host/register`
+(`register(identity, { withdraw })`), `pi-durable-adlc/agent-host/model` (`resolveModel`, `serveUntilSignal`), and
+`pi-durable-adlc/path-guard` (`pathGuard(policy, { cwd, onBlock })`, `checkCall`, `shellWrites`).
+
+### Path guard
+
+`pathGuard` blocks `write`, `edit` and bash writes outside a policy of globs: `writes` (may create or change),
+`records` (may create or append to, never rewrite) and `readOnly`, plus an optional `check(path)` for host rules. Bash
+write targets come from redirections and file-writing commands (`tee`, `cp`, `mv`, `rm`, `touch`, `sed -i` and
+similar), parsed with tree-sitter. A write it cannot read (a variable target, a relative path after `cd`, `curl -o`)
+is blocked, not trusted. It does not see files that programs write as a side effect (git, npm, compilers): it guards an
+agent's documents, not a sandbox.
 
 ## Running
 

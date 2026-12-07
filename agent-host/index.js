@@ -67,9 +67,10 @@ export function skillsExtension(dir) {
  * `agent`: { name, port, description, skills, instructions, maxTurns, cwd, extensions, skillsDir? }.
  * `onReport` receives Durable's reports (faulted tasks, hook errors, storage failure); default logs them to stderr.
  * `telemetry` is passed to Durable as its TelemetryContext.
+ * `host` is the address in the agent card; `bind` is the address to listen on (default `host`; e.g. `0.0.0.0` for every interface).
  */
 export async function startAgent(agent, {
-  models, model, host = tailscaleAddress(), directory = stateDirectory(agent),
+  models, model, host = tailscaleAddress(), bind = host, directory = stateDirectory(agent),
   onReport = (report) => console.error(`${agent.name}: ${report.kind}${report.extension ? ` in ${report.extension}` : ''}: ${report.error?.message ?? report.error}`),
   telemetry,
 }) {
@@ -118,8 +119,8 @@ export async function startAgent(agent, {
     server = createA2AServer(a2a, {
       token, extraRoutes: { '/': liteLLMTaskHandler(a2a) },
     });
-    await new Promise((resolve, reject) => server.once('error', reject).listen(agent.port, host, resolve));
-    console.log(`${agent.name} listening at http://${host}:${agent.port}/a2a`);
+    await new Promise((resolve, reject) => server.once('error', reject).listen(agent.port, bind, resolve));
+    console.log(`${agent.name} listening at http://${host}:${agent.port}/a2a${bind === host ? '' : ` (bound to ${bind})`}`);
     return { close };
   } catch (error) {
     // Preserve the startup failure even if cleanup also fails.

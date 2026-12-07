@@ -91,3 +91,20 @@ test('shutdown joins an in-flight A2A request before closing Durable', async () 
     await rm(root, { recursive: true, force: true });
   }
 });
+
+test('bind sets the listen address separately from the host in the agent card', async () => {
+  const root = await mkdtemp(join(tmpdir(), 'agent-lifecycle-'));
+  const probe = createServer();
+  await listen(probe, 0);
+  const port = probe.address().port;
+  await stop(probe);
+  const { agent, options } = fixture(root, port);
+  const running = await startAgent(agent, { ...options, host: '192.0.2.1', bind: '127.0.0.1' });
+  try {
+    const card = await (await fetch(`http://127.0.0.1:${port}/.well-known/agent-card.json`, { headers: { authorization: `Bearer ${listenerToken(options.directory)}` } })).json();
+    assert.match(JSON.stringify(card), new RegExp(`http://192\\.0\\.2\\.1:${port}/a2a`), 'the card advertises host, not the bind address');
+  } finally {
+    await running.close();
+    await rm(root, { recursive: true, force: true });
+  }
+});

@@ -12,12 +12,12 @@
     "test": "node --test"
   },
   "dependencies": {
-    "@earendil-works/chord": "1.6.0",
-    "@earendil-works/pi-coding-agent": "1.6.0",
-    "@earendil-works/pi-durable": "1.6.0",
-    "@earendil-works/pi-schema": "1.6.0",
+    "@earendil-works/chord": "1.8.0",
+    "@earendil-works/pi-coding-agent": "1.8.0",
+    "@earendil-works/pi-durable": "1.8.0",
+    "@earendil-works/pi-schema": "1.8.0",
     "@vscode/tree-sitter-wasm": "0.3.1",
-    "pi-durable-a2a": "https://github.com/ianphil/pi-durable-a2a/releases/download/v0.6.0/pi-durable-a2a-0.6.0.tgz"
+    "pi-durable-a2a": "https://github.com/ianphil/pi-durable-a2a/releases/download/v0.7.0/pi-durable-a2a-0.7.0.tgz"
   },
   "exports": {
     "./agent-host": "./agent-host/index.js",
